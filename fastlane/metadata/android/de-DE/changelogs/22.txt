@@ -1,0 +1,1 @@
+Verhindert doppelte ForceMute-Fenster beim wiederholten Öffnen. Die Zurück-Geste führt wieder aus der App heraus. Keine Änderungen an der Stummschaltung.

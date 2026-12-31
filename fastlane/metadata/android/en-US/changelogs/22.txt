@@ -1,0 +1,1 @@
+Prevent duplicate ForceMute windows when opening the app repeatedly. Back navigation no longer steps through identical screens. No changes to audio behavior.

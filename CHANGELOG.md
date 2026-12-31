@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.8 (version code 22)
+
+- Reuse the existing ForceMute activity on repeated opens instead of stacking identical windows. Back navigation returns to the previous screen without stepping through duplicate ForceMute screens.
+- No changes to the master-mute, authorization or restoration logic.
+- Tested on Redmi 15C: six repeated opens retained one activity; system Back and both screen-edge gestures exited the UI. Master mute persisted when leaving the UI, and prior audio values were restored exactly afterward.
+
 ## 0.2.7 (version code 21)
 
 - Request Shizuku authorization when master mute is first used from the app. A successful authorization leaves audio unchanged until Mute is pressed again.

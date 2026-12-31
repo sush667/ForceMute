@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
-                        Text("Android Audio Control · 0.2.7", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("Android Audio Control · 0.2.8", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     item {
                         Card(Modifier.fillMaxWidth()) {
