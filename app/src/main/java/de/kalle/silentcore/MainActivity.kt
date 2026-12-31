@@ -1,0 +1,180 @@
+package de.kalle.silentcore
+
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import rikka.shizuku.Shizuku
+
+class MainActivity : ComponentActivity() {
+    private lateinit var store: SilentCoreStore
+    private val shell = ShizukuShell()
+    private val requestCode = 4107
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, result ->
+        if (code == requestCode && result == PackageManager.PERMISSION_GRANTED) recreate()
+    }
+
+    private var notificationsOff by mutableStateOf(false)
+    private val permission = android.Manifest.permission.POST_NOTIFICATIONS
+    private val requestNotifications = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { updateNotifications() }
+
+    private fun updateNotifications() {
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        notificationsOff = !manager.areNotificationsEnabled() ||
+            manager.getNotificationChannel("mute")?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+    }
+
+    private fun enableNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED &&
+            (!getPreferences(MODE_PRIVATE).getBoolean("asked", false) || shouldShowRequestPermissionRationale(permission))) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+            requestNotifications.launch(permission)
+        } else {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+
+    private val policyAccess = mutableStateOf(false)
+    override fun onResume() {
+        super.onResume()
+        updateNotifications()
+        policyAccess.value = MediaRule(this).allowed
+        if (!MuteControl.busy.value && policyAccess.value && store.isActive() && store.masterBefore() < 0 && 3 in store.snapshot()) {
+            runCatching { MediaRule(this).start() }.onFailure { MuteGuard.ruleError.value = it.message }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = 0xff111217.toInt()
+        window.navigationBarColor = 0xff111217.toInt()
+        window.decorView.systemUiVisibility = 0
+        store = SilentCoreStore(this)
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+        if (!MuteControl.busy.value && store.isActive() && !MuteGuard.running.value) startForegroundService(android.content.Intent(this, MuteGuard::class.java))
+        setContent { SilentCoreScreen() }
+    }
+
+    @Composable
+    private fun SilentCoreScreen() {
+        val revision by MuteControl.revision
+        var selected by remember { mutableStateOf(store.selected()) }
+        val active = remember(revision) { store.isActive() }
+        val status by MuteControl.message
+
+        LaunchedEffect(Unit) {
+            ForceWidget.refresh(this@MainActivity)
+            MuteTile.refresh(this@MainActivity)
+            MuteGuard.refreshNotification()
+            runCatching { MediaRule(this@MainActivity).migrateLabel() }
+        }
+        var expanded by remember { mutableStateOf(false) }
+        val busy by MuteControl.busy
+        var shizukuReady by remember { mutableStateOf(shell.isAvailable()) }
+        DisposableEffect(Unit) {
+            val received = Shizuku.OnBinderReceivedListener { shizukuReady = true }
+            val dead = Shizuku.OnBinderDeadListener { shizukuReady = false }
+            Shizuku.addBinderReceivedListenerSticky(received)
+            Shizuku.addBinderDeadListener(dead)
+            onDispose {
+                Shizuku.removeBinderReceivedListener(received)
+                Shizuku.removeBinderDeadListener(dead)
+            }
+        }
+
+        MaterialTheme(colorScheme = darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFFFF80B8),
+            onPrimary = androidx.compose.ui.graphics.Color(0xFF39001C),
+            background = androidx.compose.ui.graphics.Color(0xFF111217),
+            surface = androidx.compose.ui.graphics.Color(0xFF18191F),
+            surfaceVariant = androidx.compose.ui.graphics.Color(0xFF292A32)
+        )) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    item {
+                        Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
+                        Text("Android Audio Control · 0.2.5", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(if (active && MuteGuard.running.value) ("ForceMute · ON") else ("ForceMute · OFF"), style = MaterialTheme.typography.titleLarge)
+                                if (active && store.masterBefore() >= 0) {
+                                    Text(AudioStatus.MASTER.text)
+                                    if (store.pending()) Text("Waiting for Shizuku to restore audio")
+                                } else if (3 in selected) {
+                                    Text("Media protection uses Do Not Disturb. Volume keys stay available.")
+                                    if (!policyAccess.value) OutlinedButton(onClick = {
+                                        startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                                    }) { Text("Grant Do Not Disturb access") }
+                                    if (MuteGuard.ruleError.value != null) Text("Media protection unavailable. Check Do Not Disturb access.")
+                                }
+                                if (active && !MuteGuard.running.value) Text("Monitoring stopped. Restore audio.")
+                                if (MuteGuard.blocked.value.isNotEmpty()) Text(("Streams above zero or unavailable: ") + MuteGuard.blocked.value.joinToString())
+                                Button(onClick = {
+                                    MuteControl.toggle(this@MainActivity)
+                                }, enabled = !busy && (active || selected.isNotEmpty()), modifier = Modifier.fillMaxWidth().height(104.dp)) {
+                                    Text(if (busy) ("Please wait …") else if (active) ("Restore audio") else ("Mute"), style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { expanded = !expanded }) {
+                            Text(("Audio streams") + " (" + selected.size + ") " + if (expanded) "−" else "+")
+                        }
+                    }
+                    if (expanded) {
+                    item {
+                        Text("Selecting all streams also mutes alarms, calls and accessibility audio. Some devices enforce minimum levels.")
+                        OutlinedButton(enabled = !active && !busy, onClick = {
+                            selected = AudioStream.all.map { it.id }.toSet()
+                            store.setSelected(selected)
+                        }) { Text("Select all listed streams") }
+                    }
+                    items(AudioStream.all) { stream ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stream.title, style = MaterialTheme.typography.titleMedium)
+                                Text("${stream.description} · Stream ${stream.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Switch(checked = stream.id in selected, onCheckedChange = { checked ->
+                                if (!active) {
+                                    selected = if (checked) selected + stream.id else selected - stream.id
+                                    store.setSelected(selected)
+                                }
+                            }, enabled = !active && !busy)
+                        }
+                        HorizontalDivider()
+                    }
+                    }
+                    item {
+                        if (notificationsOff) OutlinedButton(onClick = { enableNotifications() }) {
+                            Text("Enable notifications")
+                        }
+                        Text("Status", style = MaterialTheme.typography.titleMedium)
+                        Text(status.text, style = MaterialTheme.typography.bodyMedium)
+                        Text("Shizuku: ${if (shizukuReady) ("available") else ("unavailable")}", style = MaterialTheme.typography.bodySmall)
+                    }
+
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener)
+        super.onDestroy()
+    }
+}

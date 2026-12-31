@@ -1,0 +1,7 @@
+ForceMute schaltet Android-Ton stumm, ohne die vorherigen Lautstärkeeinstellungen dauerhaft zu verändern. Steuere den Stummmodus über die App, eine Schnelleinstellungskachel oder ein Homescreen-Widget.
+
+Wähle einzelne Audiokanäle aus oder nutze die globale Stummschaltung. ForceMute speichert den vorherigen Audiozustand und versucht, ihn beim Entstummen wiederherzustellen.
+
+Shizuku muss installiert, gestartet und autorisiert sein. Root ist nicht nötig, wenn Shizuku über ADB verfügbar ist. Die Funktion hängt vom Gerät, der Android-Version und dem Audioausgang ab. Manche Modi benötigen Zugriff auf „Nicht stören“.
+
+Wenn alle Audiokanäle ausgewählt sind, können auch Anrufe, Wecker und Bedienungshilfen stummgeschaltet werden. Nutze die globale Stummschaltung nicht, wenn du wichtige Signale hören musst. Stelle den Ton wieder her, bevor du Shizuku beendest oder ForceMute deinstallierst.

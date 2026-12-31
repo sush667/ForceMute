@@ -1,0 +1,1 @@
+Verbesserte Synchronisierung der globalen Stummschaltung, App und Schnelleinstellungskachel; verbesserte Wiederherstellung. Auf Redmi 15C getestet.

@@ -1,0 +1,1 @@
+Mute Android audio and restore the previous volume state with Shizuku.

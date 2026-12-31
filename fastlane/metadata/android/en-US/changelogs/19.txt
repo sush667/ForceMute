@@ -1,0 +1,1 @@
+Improved synchronization of master mute, the app and Quick Settings tile; improved audio restoration. Tested on Redmi 15C.

@@ -1,0 +1,7 @@
+ForceMute helps you silence Android audio without permanently changing your volume preferences. Toggle mute from the app, a Quick Settings tile or a home-screen widget.
+
+Select individual audio streams or use master mute. ForceMute saves the previous audio state and attempts to restore it when you switch mute off.
+
+Shizuku must be installed, started and authorized. ForceMute does not require root when Shizuku is available through ADB. Behaviour depends on the device, Android version and audio output route. Some modes require Do Not Disturb access.
+
+Selecting all streams may also mute calls, alarms and accessibility audio. Do not use global mute when you need to hear important alerts. Restore audio before disabling Shizuku or uninstalling ForceMute.

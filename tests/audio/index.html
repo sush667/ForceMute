@@ -1,0 +1,37 @@
+﻿<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SilentCore · Hörtest</title>
+<style>body{margin:0;background:#101823;color:#f5f8ff;font:18px system-ui}main{max-width:440px;margin:auto;padding:28px}small{color:#71dfbd;letter-spacing:2px}h1{font-size:30px}button{background:#71dfbd;color:#102334;border:none;border-radius:16px;width:100%;height:88px;font:bold 22px system-ui}output{display:block;font:16px monospace;margin:20px 0;color:#91caff}p{line-height:1.55}</style>
+<main><small>SILENTCORE / AUDIO-TEST</small><h1>Hörtest mit Prüfton</h1>
+<button id="toggle">Prüfton starten</button><output id="meter">Bereit</output>
+<p>Ein kurzer, leiser Piepton pro Sekunde. Die Anzeige misst das erzeugte Signal vor der Android-Stummschaltung.</p>
+<p>Für den Vergleich die SilentCore-Kachel ein- und ausschalten. Der Ton endet automatisch nach drei Minuten.</p></main>
+<script>
+let ctx, timer, end;
+const button=document.querySelector('button'), meter=document.querySelector('output');
+function stop(){
+ clearInterval(timer); clearTimeout(end); if(ctx)ctx.close(); ctx=null;
+ button.textContent='Prüfton starten';meter.textContent='Gestoppt';
+}
+button.onclick=async()=>{
+ if(ctx)return stop();
+ ctx=new AudioContext();await ctx.resume();
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),an=ctx.createAnalyser();
+ osc.frequency.value=660;gain.gain.value=0;osc.connect(gain).connect(an).connect(ctx.destination);
+ let next=ctx.currentTime+.1;
+ for(let i=0;i<180;i++,next++){
+  gain.gain.setValueAtTime(0,next);gain.gain.linearRampToValueAtTime(.09,next+.02);
+  gain.gain.setValueAtTime(.09,next+.35);gain.gain.linearRampToValueAtTime(0,next+.38);
+ }
+ osc.start();osc.stop(next);button.textContent='Prüfton stoppen';
+ const samples=new Float32Array(an.fftSize);let seen=-1,count=0;
+ timer=setInterval(()=>{
+  an.getFloatTimeDomainData(samples);
+  const rms=Math.sqrt(samples.reduce((a,b)=>a+b*b,0)/samples.length);
+  const sec=Math.floor(ctx.currentTime);
+  if(rms>.03&&sec!==seen){seen=sec;count++}
+  meter.textContent=count+' Impulse · '+ctx.state+' · '+sec+' s';
+ },60);
+ end=setTimeout(stop,180500);
+};
+window.addEventListener('pagehide',stop);
+</script></html>
