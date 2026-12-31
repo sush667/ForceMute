@@ -5,6 +5,7 @@
 - Request Shizuku authorization when master mute is first used from the app. A successful authorization leaves audio unchanged until Mute is pressed again.
 - Distinguish Shizuku running, authorized, and unavailable states; direct tile/widget users to the app when authorization is missing.
 - Keep the existing verified master mute and recovery logic unchanged.
+- Tested on Redmi 15C: signed in-place update, fresh-install Shizuku authorization dialog, no mute upon granting permission, successful master mute and exact audio restoration via Quick Settings.
 
 ## 0.2.6 (version code 20)
 
