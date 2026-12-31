@@ -107,6 +107,13 @@ class MuteGuard : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == PREPARE) return START_NOT_STICKY
+        // After process loss a saved master record is not proof of an
+        // active mute. The pipe helper may already have restored audio.
+        // Recover to the saved state rather than silently re-enable mute.
+        if (store.isActive() && store.masterBefore() >= 0 &&
+            !MuteControl.masterSessionConfirmed && !MuteControl.busy.value) {
+            runCatching { store.requestRestore() }
+        }
         streams = if (store.masterBefore() >= 0) emptySet() else store.snapshot().keys
         ruleError.value = null
         if (3 in streams) runCatching { MediaRule(this).start() }.onFailure { ruleError.value = it.message }

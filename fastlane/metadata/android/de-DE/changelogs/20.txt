@@ -1,0 +1,1 @@
+Zuverlässigere globale Stummschaltung und Audiowiederherstellung. Kein unbemerkter Rückfall auf Einzelkanäle. Wiederherstellung nach Prozessverlust auf Redmi 15C geprüft. Unter hoher Last können Android-Kacheltipps verzögert sein oder ausbleiben.

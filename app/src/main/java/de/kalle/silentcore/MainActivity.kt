@@ -104,12 +104,12 @@ class MainActivity : ComponentActivity() {
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
-                        Text("Android Audio Control · 0.2.5", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("Android Audio Control · 0.2.6", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     item {
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (active && MuteGuard.running.value) ("ForceMute · ON") else ("ForceMute · OFF"), style = MaterialTheme.typography.titleLarge)
+                                Text(when { active && (store.pending() || (store.masterBefore() >= 0 && !MuteControl.masterSessionConfirmed) || !MuteGuard.running.value) -> "ForceMute · RESTORE"; active -> "ForceMute · ON"; else -> "ForceMute · OFF" }, style = MaterialTheme.typography.titleLarge)
                                 if (active && store.masterBefore() >= 0) {
                                     Text(AudioStatus.MASTER.text)
                                     if (store.pending()) Text("Waiting for Shizuku to restore audio")

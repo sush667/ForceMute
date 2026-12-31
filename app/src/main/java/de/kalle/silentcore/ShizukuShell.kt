@@ -80,23 +80,32 @@ class ShizukuShell {
         private var recovery: Array<ParcelFileDescriptor>? = null
     }
 
-    private fun receive(fd: ParcelFileDescriptor, expected: Int): Boolean {
+    private fun receive(fd: ParcelFileDescriptor, expected: Int, timeoutMs: Int = 4000): Boolean {
         val poll = android.system.StructPollfd()
         poll.fd = fd.fileDescriptor
         poll.events = android.system.OsConstants.POLLIN.toShort()
-        if (android.system.Os.poll(arrayOf(poll), 4000) <= 0) return false
+        if (android.system.Os.poll(arrayOf(poll), timeoutMs) <= 0) return false
         val b = ByteArray(1)
         return android.system.Os.read(fd.fileDescriptor, b, 0, 1) == 1 && b[0].toInt() == expected
     }
 
     fun prepareRestore(apk: String): Boolean {
         val pair = service.prepareRestore(apk)
-        if (!runCatching { receive(pair[1], 65) }.getOrDefault(false)) {
+        if (!runCatching { receive(pair[1], 65, 8000) }.getOrDefault(false)) {
             pair.forEach { it.close() }
             return false
         }
         recovery = pair
         return true
+    }
+
+    // Only called before a master write was attempted. Closing the pipe releases
+    // a partially prepared recovery helper instead of retaining a stale session.
+    fun abortPreparation() = synchronized(lock) {
+        val pair = recovery
+        recovery = null
+        pair?.forEach { runCatching { it.close() } }
+        Unit
     }
 
     fun restoreMaster(original: Int) = synchronized(lock) {

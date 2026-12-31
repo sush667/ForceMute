@@ -1,0 +1,1 @@
+More reliable master mute and audio restoration. Global mute no longer silently falls back to individual streams. Recovery after app process loss verified on Redmi 15C. Under heavy load Android may delay or miss tile taps; enable mute before demanding games.

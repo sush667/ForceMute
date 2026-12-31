@@ -15,7 +15,8 @@ ForceMute is an Android audio-control app for muting selected audio streams or e
 - Tested on a Redmi 15C with HyperOS. Other Android versions, manufacturers, output routes and Bluetooth devices have not been comprehensively tested.
 - Some devices restrict individual audio streams or require Do Not Disturb access. Master mute uses privileged Android audio APIs that may differ between devices and Android versions.
 - Selecting all streams can also mute calls, alarms and accessibility sounds. Do not rely on ForceMute when you need to hear important alerts. Restore audio before disabling Shizuku or uninstalling the app.
-- A cold start or a heavily loaded device may delay a tile response. Wait until the tile indicates the actual active state before starting playback.
+- When all audio streams are selected, ForceMute requires verified master mute. If it cannot establish master mute, it does not silently substitute individual stream minima.
+- A cold start or a heavily loaded device may delay or prevent System UI from delivering a tile click. Wait until ForceMute confirms the active state before starting a demanding game. If the tile does not respond after an update, open the app once. If audio restoration is pending, open ForceMute and restore audio.
 
 ## Build from source
 

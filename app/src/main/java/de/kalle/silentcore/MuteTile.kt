@@ -28,6 +28,50 @@ object MuteControl {
     val busy = mutableStateOf(false)
     val revision = mutableStateOf(0)
     val message = mutableStateOf(AudioStatus.NONE)
+    // A saved record is a recovery obligation, not proof that this process
+    // has successfully enabled master mute.
+    @Volatile var masterSessionConfirmed = false
+        private set
+
+    private fun startMasterMute(app: Context, store: SilentCoreStore, before: Map<Int, Int>) {
+        var lastFailure: Exception? = null
+        for (attempt in 1..2) {
+            val shell = ShizukuShell()
+            try {
+                shell.connected {
+                    val old = shell.master()
+                    if (!old) check(shell.prepareRestore(app.applicationInfo.sourceDir)) {
+                        "Restore helper did not become ready"
+                    }
+                    store.saveMasterSnapshot(before, if (old) 1 else 0)
+                    if (!old) {
+                        val muted = runCatching { shell.master(1) }.getOrElse { shell.master() }
+                        check(muted) { "Master mute was not enabled" }
+                    }
+                    masterSessionConfirmed = true
+                }
+                android.util.Log.i("ForceMute", "Master mute confirmed on attempt $attempt")
+                return
+            } catch (e: Exception) {
+                lastFailure = e
+                android.util.Log.w("ForceMute", "Master mute attempt $attempt failed", e)
+                masterSessionConfirmed = false
+                if (store.masterBefore() >= 0) {
+                    // A privileged write might already have succeeded. Leave
+                    // the recovery record intact unless rollback is verified.
+                    store.requestRestore()
+                    runCatching {
+                        shell.restoreMaster(store.masterBefore())
+                        store.clearSnapshot()
+                    }.onFailure { android.util.Log.w("ForceMute", "Master rollback pending", it) }
+                    throw e
+                }
+                shell.abortPreparation()
+                if (attempt < 2) Thread.sleep(250)
+            }
+        }
+        throw IllegalStateException("Could not verify master mute", lastFailure)
+    }
 
     fun toggle(context: Context) {
         if (busy.value) return
@@ -50,6 +94,7 @@ object MuteControl {
                         if (store.masterBefore() >= 0) {
                             store.requestRestore()
                             ShizukuShell().restoreMaster(store.masterBefore())
+                            masterSessionConfirmed = false
                             store.clearSnapshot()
                             return@withContext
                         }
@@ -80,30 +125,17 @@ object MuteControl {
                     } else {
                         val ids = store.selected()
                         check(ids.isNotEmpty()) { "Select audio streams first." }
-                        store.saveSnapshot(ids.associateWith { if (it == 0 && audio.isStreamMute(it)) 0 else audio.getStreamVolume(it) })
-                        // A partial selection must never silence unselected streams.
-                        if (AudioStream.all.all { it.id in ids } && android.os.Process.myUid() < 100000) {
-                            val shell = ShizukuShell()
-                            runCatching {
-                                shell.connected {
-                                    val old = shell.master()
-                                    if (!old && !shell.prepareRestore(app.applicationInfo.sourceDir)) return@connected
-                                    store.rememberMaster(if (old) 1 else 0)
-                                    if (!old) {
-                                        // Re-read after an unsupported or rejected write before falling back.
-                                        val muted = runCatching { shell.master(1) }.getOrElse { shell.master() }
-                                        if (!muted) {
-                                            shell.restoreMaster(0)
-                                            store.rememberMaster(-1)
-                                        }
-                                    }
-                                }
-                            }.onFailure {
-                                // An interrupted write may have succeeded. Retain the recovery record.
-                                if (store.masterBefore() >= 0) throw it
-                            }
-                            if (store.masterBefore() >= 0) return@withContext
+                        val before = ids.associateWith { if (it == 0 && audio.isStreamMute(it)) 0 else audio.getStreamVolume(it) }
+                        // A total-mute request must be a verified master mute.
+                        // A silent fallback to volume minima can leave audible
+                        // alarms/accessibility audio while falsely showing On.
+                        if (AudioStream.all.all { it.id in ids }) {
+                            check(android.os.Process.myUid() < 100000) { "Master mute is unavailable in this Android user profile" }
+                            startMasterMute(app, store, before)
+                            return@withContext
                         }
+                        // A partial selection must never silence unselected streams.
+                        store.saveSnapshot(before)
                         ids.filterNot { it == 0 && audio.isStreamMute(it) }.forEach { id -> runCatching { audio.setStreamVolume(id, 0, 0) } }
                     }
                 }
@@ -160,15 +192,18 @@ class MuteTile : TileService() {
             // The snapshot is written before the audio transition. Never publish
             // a transitional subtitle that System UI could keep after unbinding.
             if (MuteControl.busy.value && (!MuteGuard.running.value || !active)) return
+            val confirmed = active && MuteGuard.running.value && !store.pending() &&
+                (store.masterBefore() < 0 || MuteControl.masterSessionConfirmed)
             val detail = when {
-                active && !MuteGuard.running.value -> "Restore audio"
-                active -> "On"
+                active && !confirmed -> "Restore audio"
+                confirmed && store.masterBefore() < 0 && MuteGuard.blocked.value.isNotEmpty() -> "Limited"
+                confirmed -> "On"
                 else -> "Off"
             }
             tile.label = "ForceMute"
             if (Build.VERSION.SDK_INT >= 29) tile.subtitle = detail
             tile.contentDescription = "ForceMute · $detail"
-            tile.state = if (active && MuteGuard.running.value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.state = if (confirmed) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             tile.updateTile()
         }
         }

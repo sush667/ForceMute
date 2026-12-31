@@ -18,6 +18,15 @@ class SilentCoreStore(context: Context) {
         values.forEach { (id, value) -> json.put(id.toString(), value) }
         prefs.edit().putString("snapshot", json.toString()).putBoolean("active", true).commit().also { check(it) }
     }
+    // Save the master-mute recovery record atomically, before a privileged audio write.
+    fun saveMasterSnapshot(values: Map<Int, Int>, originalMaster: Int) {
+        require(originalMaster in 0..1)
+        val json = JSONObject()
+        values.forEach { (id, value) -> json.put(id.toString(), value) }
+        check(prefs.edit().putString("snapshot", json.toString())
+            .putInt("masterBefore", originalMaster).remove("restorePending")
+            .putBoolean("active", true).commit())
+    }
     fun snapshot(): Map<Int, Int> {
         val json = JSONObject(prefs.getString("snapshot", "{}") ?: "{}")
         return json.keys().asSequence().associate { it.toInt() to json.getInt(it) }

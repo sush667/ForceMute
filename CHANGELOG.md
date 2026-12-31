@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.6 (version code 20)
+
+- Require a verified master mute when all audio streams are selected; do not silently fall back to individual volume minima.
+- Retry master-mute preparation when the recovery helper is slow, persist the recovery record atomically, and restore the saved state after process loss.
+- Make an unresolved recovery state distinguishable from a confirmed active mute.
+- Tested on Redmi 15C: normal and rapid toggle cycles, exact level restoration, process force-stop/reopen, and a successful in-game mute/restore in Crazy Gunner.
+- Known limitation: on a heavily loaded Android device, System UI can delay or fail to deliver Quick Settings tile taps. ForceMute cannot react to a tap it does not receive. Enable mute before starting a demanding game and wait for confirmation. Open the app once if the tile does not respond after an update.
+
 ## 0.2.5 (version code 19)
 
 - Improved synchronization between master mute, the app, and the Quick Settings tile.
