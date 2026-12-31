@@ -18,8 +18,43 @@ class MainActivity : ComponentActivity() {
     private lateinit var store: SilentCoreStore
     private val shell = ShizukuShell()
     private val requestCode = 4107
+    private var shizukuReady by mutableStateOf(false)
+    private var shizukuAuthorized by mutableStateOf(false)
+    private var shizukuRequestPending by mutableStateOf(false)
     private val permissionListener = Shizuku.OnRequestPermissionResultListener { code, result ->
-        if (code == requestCode && result == PackageManager.PERMISSION_GRANTED) recreate()
+        if (code == requestCode) runOnUiThread {
+            shizukuRequestPending = false
+            refreshShizuku()
+            MuteControl.message.value =
+                if (result == PackageManager.PERMISSION_GRANTED && shizukuAuthorized)
+                    AudioStatus.SHIZUKU_GRANTED
+                else AudioStatus.SHIZUKU_REQUIRED
+        }
+    }
+
+    private fun refreshShizuku() {
+        shizukuReady = shell.isAvailable()
+        shizukuAuthorized = shell.isAuthorized()
+    }
+
+    private fun requestShizukuAccess() {
+        refreshShizuku()
+        if (!shizukuReady) {
+            MuteControl.message.value = AudioStatus.SHIZUKU_UNAVAILABLE
+            return
+        }
+        if (shizukuAuthorized || shizukuRequestPending) return
+        MuteControl.message.value = AudioStatus.SHIZUKU_REQUIRED
+        runCatching {
+            // A permanently denied request must be changed in Shizuku's app manager.
+            if (!Shizuku.shouldShowRequestPermissionRationale()) {
+                shizukuRequestPending = true
+                Shizuku.requestPermission(requestCode)
+            }
+        }.onFailure {
+            shizukuRequestPending = false
+            android.util.Log.w("ForceMute", "Could not request Shizuku permission", it)
+        }
     }
 
     private var notificationsOff by mutableStateOf(false)
@@ -49,6 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateNotifications()
+        refreshShizuku()
         policyAccess.value = MediaRule(this).allowed
         if (!MuteControl.busy.value && policyAccess.value && store.isActive() && store.masterBefore() < 0 && 3 in store.snapshot()) {
             runCatching { MediaRule(this).start() }.onFailure { MuteGuard.ruleError.value = it.message }
@@ -81,10 +117,13 @@ class MainActivity : ComponentActivity() {
         }
         var expanded by remember { mutableStateOf(false) }
         val busy by MuteControl.busy
-        var shizukuReady by remember { mutableStateOf(shell.isAvailable()) }
         DisposableEffect(Unit) {
-            val received = Shizuku.OnBinderReceivedListener { shizukuReady = true }
-            val dead = Shizuku.OnBinderDeadListener { shizukuReady = false }
+            val received = Shizuku.OnBinderReceivedListener { runOnUiThread { refreshShizuku() } }
+            val dead = Shizuku.OnBinderDeadListener { runOnUiThread {
+                shizukuReady = false
+                shizukuAuthorized = false
+                shizukuRequestPending = false
+            } }
             Shizuku.addBinderReceivedListenerSticky(received)
             Shizuku.addBinderDeadListener(dead)
             onDispose {
@@ -104,7 +143,7 @@ class MainActivity : ComponentActivity() {
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
-                        Text("Android Audio Control · 0.2.6", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("Android Audio Control · 0.2.7", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     item {
                         Card(Modifier.fillMaxWidth()) {
@@ -122,9 +161,20 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (active && !MuteGuard.running.value) Text("Monitoring stopped. Restore audio.")
                                 if (MuteGuard.blocked.value.isNotEmpty()) Text(("Streams above zero or unavailable: ") + MuteGuard.blocked.value.joinToString())
+                                val wantsMaster = !active && AudioStream.all.all { it.id in selected }
+                                if (wantsMaster && !shizukuAuthorized) {
+                                    Text(if (shizukuReady) "Shizuku authorization is required. Tap Mute to request access. If denied, allow ForceMute in Shizuku's application management."
+                                        else "Start Shizuku before using master mute.")
+                                }
+                                if (active && store.masterBefore() >= 0 && shizukuReady && !shizukuAuthorized) {
+                                    OutlinedButton(onClick = { requestShizukuAccess() }, enabled = !shizukuRequestPending) {
+                                        Text("Authorize Shizuku")
+                                    }
+                                }
                                 Button(onClick = {
-                                    MuteControl.toggle(this@MainActivity)
-                                }, enabled = !busy && (active || selected.isNotEmpty()), modifier = Modifier.fillMaxWidth().height(104.dp)) {
+                                    if (wantsMaster && !shell.isAuthorized()) requestShizukuAccess()
+                                    else MuteControl.toggle(this@MainActivity)
+                                }, enabled = !busy && !shizukuRequestPending && (active || selected.isNotEmpty()), modifier = Modifier.fillMaxWidth().height(104.dp)) {
                                     Text(if (busy) ("Please wait …") else if (active) ("Restore audio") else ("Mute"), style = MaterialTheme.typography.titleLarge)
                                 }
                             }
@@ -165,7 +215,11 @@ class MainActivity : ComponentActivity() {
                         }
                         Text("Status", style = MaterialTheme.typography.titleMedium)
                         Text(status.text, style = MaterialTheme.typography.bodyMedium)
-                        Text("Shizuku: ${if (shizukuReady) ("available") else ("unavailable")}", style = MaterialTheme.typography.bodySmall)
+                        Text("Shizuku: ${when {
+                            !shizukuReady -> "unavailable"
+                            shizukuAuthorized -> "authorized"
+                            else -> "permission required"
+                        }}", style = MaterialTheme.typography.bodySmall)
                     }
 
                 }

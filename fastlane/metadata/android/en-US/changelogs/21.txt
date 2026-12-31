@@ -1,0 +1,1 @@
+Request Shizuku authorization on first use of master mute. Clearly identify unavailable or unauthorized Shizuku; no audio is changed until the user grants access and taps Mute again.

@@ -1,0 +1,1 @@
+ForceMute fordert beim ersten globalen Stummschalten die Shizuku-Freigabe an. Fehlende Berechtigungen werden klar angezeigt. Erst nach Freigabe und erneutem Antippen wird der Ton stummgeschaltet.

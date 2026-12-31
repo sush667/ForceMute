@@ -73,6 +73,10 @@ class VolumeService : IVolumeService.Stub() {
 
 class ShizukuShell {
     fun isAvailable() = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
+    fun isAuthorized() = isAvailable() && runCatching {
+        Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
     private lateinit var service: IVolumeService
 
     companion object {
@@ -126,6 +130,7 @@ class ShizukuShell {
     }
     fun connected(action: () -> Unit) = synchronized(lock) {
         check(isAvailable()) { "Shizuku unavailable." }
+        check(isAuthorized()) { "Shizuku permission required." }
         val args = Shizuku.UserServiceArgs(ComponentName("de.kalle.silentcore", VolumeService::class.java.name))
             .daemon(false).processNameSuffix("volume").version(4)
         val ready = CompletableFuture<IVolumeService>()

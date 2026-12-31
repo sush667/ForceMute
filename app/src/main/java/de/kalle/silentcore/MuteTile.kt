@@ -17,6 +17,9 @@ enum class AudioStatus(val text: String) {
     MASTER("Master mute via Shizuku"),
     CHANNELS("Controlling individual audio streams."),
     SELECT("Select audio streams first."),
+    SHIZUKU_UNAVAILABLE("Start Shizuku, then try again."),
+    SHIZUKU_REQUIRED("Open ForceMute and authorize Shizuku access."),
+    SHIZUKU_GRANTED("Shizuku authorized. Tap Mute to continue."),
     PENDING("Audio still muted. Restart Shizuku to restore it automatically."),
     RESTORE_FAILED("Audio was not fully restored. Try again."),
     START_FAILED("Could not mute audio. Check permissions.");
@@ -82,6 +85,21 @@ object MuteControl {
         busy.value = true
         scope.launch {
             try {
+                // Tile/widget launches cannot request a foreground permission dialog.
+                // Do not change audio or create a recovery record without authorization.
+                if (!restoring && AudioStream.all.all { it.id in store.selected() }) {
+                    val shell = ShizukuShell()
+                    val missing = when {
+                        !shell.isAvailable() -> AudioStatus.SHIZUKU_UNAVAILABLE
+                        !shell.isAuthorized() -> AudioStatus.SHIZUKU_REQUIRED
+                        else -> null
+                    }
+                    if (missing != null) {
+                        message.value = missing
+                        Toast.makeText(app, missing.text, Toast.LENGTH_LONG).show()
+                        return@launch
+                    }
+                }
                 // Keep foreground priority throughout both transitions, including a cold tile launch.
                 if (!MuteGuard.ready) {
                     app.startForegroundService(Intent(guard).setAction(MuteGuard.PREPARE))

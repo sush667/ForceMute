@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7 (version code 21)
+
+- Request Shizuku authorization when master mute is first used from the app. A successful authorization leaves audio unchanged until Mute is pressed again.
+- Distinguish Shizuku running, authorized, and unavailable states; direct tile/widget users to the app when authorization is missing.
+- Keep the existing verified master mute and recovery logic unchanged.
+
 ## 0.2.6 (version code 20)
 
 - Require a verified master mute when all audio streams are selected; do not silently fall back to individual volume minima.

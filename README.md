@@ -11,7 +11,7 @@ ForceMute is an Android audio-control app for muting selected audio streams or e
 
 ## Requirements and limitations
 - Android 8.0 (API 26) or later; actual device compatibility varies.
-- Install and start [Shizuku](https://shizuku.rikka.app/) and grant ForceMute permission.
+- Install and start [Shizuku](https://shizuku.rikka.app/). On first use of master mute, open ForceMute, select all streams, tap Mute, and approve the Shizuku permission prompt. Tap Mute again to activate. If permission was permanently denied, allow ForceMute in Shizuku application management.
 - Tested on a Redmi 15C with HyperOS. Other Android versions, manufacturers, output routes and Bluetooth devices have not been comprehensively tested.
 - Some devices restrict individual audio streams or require Do Not Disturb access. Master mute uses privileged Android audio APIs that may differ between devices and Android versions.
 - Selecting all streams can also mute calls, alarms and accessibility sounds. Do not rely on ForceMute when you need to hear important alerts. Restore audio before disabling Shizuku or uninstalling the app.
