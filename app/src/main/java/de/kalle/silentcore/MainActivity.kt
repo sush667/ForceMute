@@ -205,7 +205,7 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
                                     Text("Android Audio Control", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                                    Text("v0.2.11 \"UI Evolution\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    Text("v0.2.12 \"Developer Options\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
                 if (showDeveloperEgg) {
