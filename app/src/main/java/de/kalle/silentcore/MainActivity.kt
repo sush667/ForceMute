@@ -222,7 +222,15 @@ class MainActivity : ComponentActivity() {
                                     selected = if (checked) selected + stream.id else selected - stream.id
                                     store.setSelected(selected)
                                 }
-                            }, enabled = !active && !busy)
+                            }, enabled = !active && !busy, thumbContent = {
+                                Spacer(Modifier.size(24.dp))
+                            }, colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                            ))
                         }
                         HorizontalDivider()
                     }
