@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
 
@@ -105,6 +106,18 @@ class MainActivity : ComponentActivity() {
         val revision by MuteControl.revision
         var selected by remember { mutableStateOf(store.selected()) }
         val active = remember(revision) { store.isActive() }
+        val restoreAtMillis = remember(revision) { store.restoreAtMillis() }
+        var restoreAfterMinutes by remember { mutableIntStateOf(store.restoreAfterMinutes()) }
+        var durationMenuExpanded by remember { mutableStateOf(false) }
+        var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        val mediaProfile = setOf(3)
+        val allProfile = AudioStream.all.map { it.id }.toSet()
+        val profile = when (selected) {
+            mediaProfile -> "Media & games"
+            allProfile -> "Everything"
+            else -> "Custom"
+        }
+        var showOnboarding by remember { mutableStateOf(!store.onboardingSeen()) }
         val status by MuteControl.message
         var streamVolumes by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
 
@@ -117,6 +130,14 @@ class MainActivity : ComponentActivity() {
 
         var expanded by remember { mutableStateOf(false) }
         val busy by MuteControl.busy
+        LaunchedEffect(active, restoreAtMillis) {
+            if (active && restoreAtMillis > 0) {
+                while (true) {
+                    nowMillis = System.currentTimeMillis()
+                    delay(1_000)
+                }
+            }
+        }
         LaunchedEffect(expanded, active, selected, busy) {
             if (!expanded) return@LaunchedEffect
             while (true) {
@@ -157,8 +178,34 @@ class MainActivity : ComponentActivity() {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
-                        Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
-                        Text("Android Audio Control · 0.2.10", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        Card(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.foundation.Image(
+                                    painter = painterResource(R.drawable.force_color),
+                                    contentDescription = "ForceMute",
+                                    modifier = Modifier.size(80.dp)
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
+                                    Text("Android Audio Control", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                    Text("v0.2.11", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                }
+                            }
+                        }
+                    }
+                    if (showOnboarding) item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Quick start", style = MaterialTheme.typography.titleMedium)
+                                Text("By default, Everything is selected, so Mute targets all listed streams. Choose Media & games to mute game and media audio only, or open Audio streams for a custom selection.", style = MaterialTheme.typography.bodyMedium)
+                                Text("Everything also mutes calls, alarms and accessibility audio, and requires Shizuku authorization. Media & games may ask for Do Not Disturb access.", style = MaterialTheme.typography.bodyMedium)
+                                Text("Optional: choose an Auto-restore timer. Tap Mute and wait for ON; tap Restore audio any time to bring back the saved levels.", style = MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick = {
+                                    store.markOnboardingSeen()
+                                    showOnboarding = false
+                                }) { Text("Got it") }
+                            }
+                        }
                     }
                     item {
                         Card(Modifier.fillMaxWidth()) {
@@ -173,6 +220,10 @@ class MainActivity : ComponentActivity() {
                                         startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                                     }) { Text("Grant Do Not Disturb access") }
                                     if (MuteGuard.ruleError.value != null) Text("Media protection unavailable. Check Do Not Disturb access.")
+                                }
+                                if (active && restoreAtMillis > 0) {
+                                    val seconds = ((restoreAtMillis - nowMillis).coerceAtLeast(0) + 999) / 1_000
+                                    Text("Auto-restore in ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}")
                                 }
                                 if (active && !MuteGuard.running.value) Text("Monitoring stopped. Restore audio.")
                                 if (MuteGuard.blocked.value.isNotEmpty()) Text(("Streams above zero or unavailable: ") + MuteGuard.blocked.value.joinToString())
@@ -195,6 +246,45 @@ class MainActivity : ComponentActivity() {
                                 }, enabled = !busy && !shizukuRequestPending && (active || selected.isNotEmpty()), modifier = Modifier.fillMaxWidth().height(104.dp)) {
                                     Text(if (busy) ("Please wait …") else if (active) ("Restore audio") else ("Mute"), style = MaterialTheme.typography.titleLarge)
                                 }
+                                Text("Mute profile", style = MaterialTheme.typography.titleMedium)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = profile == "Media & games",
+                                        onClick = { selected = mediaProfile; store.setSelected(selected) },
+                                        enabled = !active && !busy,
+                                        label = { Text("Media & games") }
+                                    )
+                                    FilterChip(
+                                        selected = profile == "Everything",
+                                        onClick = { selected = allProfile; store.setSelected(selected) },
+                                        enabled = !active && !busy,
+                                        label = { Text("Everything") }
+                                    )
+                                }
+                                Text(when (profile) {
+                                    "Everything" -> "Includes calls, alarms and accessibility audio. Uses Shizuku master mute."
+                                    "Custom" -> "Custom stream selection."
+                                    else -> "Mutes media and game audio while leaving other streams alone."
+                                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                if (!active) {
+                                    Box {
+                                        OutlinedButton(onClick = { durationMenuExpanded = true }, enabled = !busy) {
+                                            Text("Auto-restore: ${if (restoreAfterMinutes == 0) "Off" else "$restoreAfterMinutes min"}")
+                                        }
+                                        DropdownMenu(expanded = durationMenuExpanded, onDismissRequest = { durationMenuExpanded = false }) {
+                                            listOf(0, 5, 15, 30, 60).forEach { minutes ->
+                                                DropdownMenuItem(
+                                                    text = { Text(if (minutes == 0) "Off" else "$minutes minutes") },
+                                                    onClick = {
+                                                        restoreAfterMinutes = minutes
+                                                        store.setRestoreAfterMinutes(minutes)
+                                                        durationMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -215,7 +305,9 @@ class MainActivity : ComponentActivity() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(stream.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${stream.description} · Stream ${stream.id} · Volume ${streamVolumes[stream.id] ?: "…"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text(stream.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("Stream ${stream.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("Volume ${streamVolumes[stream.id] ?: "…"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             }
                             Switch(checked = stream.id in selected, onCheckedChange = { checked ->
                                 if (!active) {

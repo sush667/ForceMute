@@ -160,6 +160,9 @@ object MuteControl {
                 if (!restoring) {
                     app.startForegroundService(guard)
                     withTimeout(4500) { while (!MuteGuard.running.value) delay(50) }
+                    val minutes = store.restoreAfterMinutes()
+                    store.setRestoreAtMillis(if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L)
+                    MuteGuard.refreshNotification()
                 }
                 message.value = if (restoring) AudioStatus.RESTORED else if (store.masterBefore() >= 0) AudioStatus.MASTER else AudioStatus.CHANNELS
             } catch (e: Exception) {
@@ -212,9 +215,11 @@ class MuteTile : TileService() {
             if (MuteControl.busy.value && (!MuteGuard.running.value || !active)) return
             val confirmed = active && MuteGuard.running.value && !store.pending() &&
                 (store.masterBefore() < 0 || MuteControl.masterSessionConfirmed)
+            val restoreAt = store.restoreAtMillis()
             val detail = when {
                 active && !confirmed -> "Restore audio"
                 confirmed && store.masterBefore() < 0 && MuteGuard.blocked.value.isNotEmpty() -> "Limited"
+                confirmed && restoreAt > 0 -> "Restore ${((restoreAt - System.currentTimeMillis()).coerceAtLeast(0) + 59_999) / 60_000}m"
                 confirmed -> "On"
                 else -> "Off"
             }

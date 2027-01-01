@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.11 · UI Evolution (version code 25)
+
+- Add Media & games and Everything stream-selection profiles; custom selections remain available.
+- Start fresh installations with Everything selected; keep saved selections when upgrading.
+- Add an optional 5, 15, 30 or 60 minute auto-restore timer with a visible countdown.
+- Persist the timer deadline and let the active foreground service restore audio after its process is restarted.
+- Add a full-width horizontal ForceMute header with the icon beside the app name; give every stream detail its own line.
+- Add a dismissible first-run guide explaining profiles, access prompts, the timer and audio restoration.
+
 ## 0.2.10 (version code 24)
 
 - Show a persistent Shizuku authorization button when Shizuku is running and access is missing.

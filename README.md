@@ -12,6 +12,10 @@ Created by Kalle Grabowski with contributions from echoleinchen.
 
 ## Features
 - Quick Settings tile and home-screen widget
+- First-run guide for profiles, stream selection, required access and restoring audio
+- Built-in Media & games and Everything profiles, plus custom stream selection
+- Fresh installs start with Everything selected; choose Media & games for game and media audio only
+- Optional 5, 15, 30 or 60 minute auto-restore timer
 - Selectable audio streams, including media, notifications and system sounds
 - Saves the previous audio state and attempts to restore it when mute is disabled
 - Offline operation; no INTERNET permission in the app manifest
@@ -25,6 +29,7 @@ Created by Kalle Grabowski with contributions from echoleinchen.
 - Selecting all streams can also mute calls, alarms and accessibility sounds. Do not rely on ForceMute when you need to hear important alerts. Restore audio before disabling Shizuku or uninstalling the app.
 - When all audio streams are selected, ForceMute requires verified master mute. If it cannot establish master mute, it does not silently substitute individual stream minima.
 - A cold start or a heavily loaded device may delay or prevent System UI from delivering a tile click. Wait until ForceMute confirms the active state before starting a demanding game. If the tile does not respond after an update, open the app once. If audio restoration is pending, open ForceMute and restore audio.
+- Auto-restore runs through the active foreground service and its saved deadline, including after Android restarts that service. A device reboot or vendor power-management restrictions may still delay it; open ForceMute to resume a pending timer or restore audio.
 
 ## Build from source
 

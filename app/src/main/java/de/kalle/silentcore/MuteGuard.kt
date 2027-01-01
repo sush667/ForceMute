@@ -42,6 +42,14 @@ class MuteGuard : Service() {
     private val checkLevels = object : Runnable {
         override fun run() {
             if (!store.isActive()) { stopSelf(); return }
+            val restoreAt = store.restoreAtMillis()
+            if (restoreAt > 0 && System.currentTimeMillis() >= restoreAt && !MuteControl.busy.value) {
+                // Clear the deadline before attempting restore so an unavailable
+                // Shizuku service does not trigger a tight retry loop.
+                store.setRestoreAtMillis(0)
+                MuteControl.toggle(this@MuteGuard)
+                return
+            }
             // Poll only for an outstanding request, including after process recreation.
             if (store.pending() && !MuteControl.busy.value &&
                 android.os.SystemClock.elapsedRealtime() >= nextAttempt && ShizukuShell().isAvailable()) {
@@ -88,10 +96,12 @@ class MuteGuard : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel, "ForceMute", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val content = if (store.restoreAtMillis() > 0) "Auto-restore scheduled · Open ForceMute to restore now"
+            else "Open ForceMute to restore audio"
         val notification = Notification.Builder(this, channel)
             .setSmallIcon(R.drawable.force_mask)
             .setContentTitle("ForceMute")
-            .setContentText("Open ForceMute to restore audio")
+            .setContentText(content)
             .setContentIntent(open).setOngoing(true).build()
         startForeground(1, notification)
     }
@@ -121,7 +131,7 @@ class MuteGuard : Service() {
         MuteTile.refresh(this)
         handler.removeCallbacks(checkLevels)
         checkLevels.run()
-        return START_NOT_STICKY
+        return if (store.isActive()) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
