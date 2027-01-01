@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.13 · So you're a Developer now, right? (version code 27)
+
+- Show the new release name in the app header.
+
 ## 0.2.12 · Developer Options (version code 26)
 
 - Added a hidden Easter egg: tap the header icon seven times in quick succession to reveal a playful developer-options message.
