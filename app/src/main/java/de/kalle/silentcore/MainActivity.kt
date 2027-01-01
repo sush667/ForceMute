@@ -47,11 +47,8 @@ class MainActivity : ComponentActivity() {
         if (shizukuAuthorized || shizukuRequestPending) return
         MuteControl.message.value = AudioStatus.SHIZUKU_REQUIRED
         runCatching {
-            // A permanently denied request must be changed in Shizuku's app manager.
-            if (!Shizuku.shouldShowRequestPermissionRationale()) {
-                shizukuRequestPending = true
-                Shizuku.requestPermission(requestCode)
-            }
+            shizukuRequestPending = true
+            Shizuku.requestPermission(requestCode)
         }.onFailure {
             shizukuRequestPending = false
             android.util.Log.w("ForceMute", "Could not request Shizuku permission", it)
@@ -161,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     item {
                         Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
-                        Text("Android Audio Control · 0.2.8", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                        Text("Android Audio Control · 0.2.10", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                     item {
                         Card(Modifier.fillMaxWidth()) {
@@ -181,10 +178,13 @@ class MainActivity : ComponentActivity() {
                                 if (MuteGuard.blocked.value.isNotEmpty()) Text(("Streams above zero or unavailable: ") + MuteGuard.blocked.value.joinToString())
                                 val wantsMaster = !active && AudioStream.all.all { it.id in selected }
                                 if (wantsMaster && !shizukuAuthorized) {
-                                    Text(if (shizukuReady) "Shizuku authorization is required. Tap Mute to request access. If denied, allow ForceMute in Shizuku's application management."
+                                    Text(if (shizukuReady) "Shizuku authorization is required for master mute. Tap Mute or Authorize Shizuku."
                                         else "Start Shizuku before using master mute.")
                                 }
-                                if (active && store.masterBefore() >= 0 && shizukuReady && !shizukuAuthorized) {
+                                if (selected.isNotEmpty() && !AudioStream.all.all { it.id in selected } && !shizukuAuthorized) {
+                                    Text("Shizuku is only needed when all streams are selected for master mute.")
+                                }
+                                if (shizukuReady && !shizukuAuthorized) {
                                     OutlinedButton(onClick = { requestShizukuAccess() }, enabled = !shizukuRequestPending) {
                                         Text("Authorize Shizuku")
                                     }
@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                         Text("Shizuku: ${when {
                             !shizukuReady -> "unavailable"
                             shizukuAuthorized -> "authorized"
-                            else -> "permission required"
+                            else -> "not authorized (master mute only)"
                         }}", style = MaterialTheme.typography.bodySmall)
                     }
 

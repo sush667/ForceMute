@@ -2,6 +2,10 @@
 
 ForceMute is an Android audio-control app for muting selected audio streams or enabling a device-wide master mute through Shizuku, then restoring the previous audio state.
 
+## Credits
+
+Created by Kalle Grabowski with contributions from echoleinchen.
+
 ## Features
 - Quick Settings tile and home-screen widget
 - Selectable audio streams, including media, notifications and system sounds
@@ -27,6 +31,8 @@ Use JDK 17, Android SDK 35 and the included Gradle 8.9 wrapper.
 ~~~
 
 On Windows, run gradlew.bat assembleDebug. The debug APK is written to app/build/outputs/apk/debug/.
+
+For a signed Windows release build, run `powershell -ExecutionPolicy Bypass -File .\build-release.ps1`. The release keystore and its locally DPAPI-protected password stay outside the repository. Add `-Install` to install the signed APK on the configured ADB device.
 
 ## License
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.10 (version code 24)
+
+- Show a persistent Shizuku authorization button when Shizuku is running and access is missing.
+- Explain that Shizuku is needed only for master mute with all streams selected.
+- Retry the Shizuku permission request after a prior denial instead of silently skipping it.
+
 ## 0.2.9 (version code 23)
 
 - Show each audio stream's current volume and maximum in the expanded stream list, refreshing while the list is open.
