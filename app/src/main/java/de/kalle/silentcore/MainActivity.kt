@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
         var selected by remember { mutableStateOf(store.selected()) }
         val active = remember(revision) { store.isActive() }
         val status by MuteControl.message
+        var streamVolumes by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
 
         LaunchedEffect(Unit) {
             ForceWidget.refresh(this@MainActivity)
@@ -115,8 +117,24 @@ class MainActivity : ComponentActivity() {
             MuteGuard.refreshNotification()
             runCatching { MediaRule(this@MainActivity).migrateLabel() }
         }
+
         var expanded by remember { mutableStateOf(false) }
         val busy by MuteControl.busy
+        LaunchedEffect(expanded, active, selected, busy) {
+            if (!expanded) return@LaunchedEffect
+            while (true) {
+                val audio = getSystemService(android.media.AudioManager::class.java)
+                streamVolumes = AudioStream.all.associate { stream ->
+                    stream.id to runCatching {
+                        val min = if (android.os.Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(stream.id) else 0
+                        val max = audio.getStreamMaxVolume(stream.id)
+                        val current = if (stream.id == 0 && audio.isStreamMute(stream.id)) 0 else audio.getStreamVolume(stream.id)
+                        "$current / $max${if (min > 0) " (min $min)" else ""}"
+                    }.getOrElse { "Unavailable" }
+                }
+                delay(1_000)
+            }
+        }
         DisposableEffect(Unit) {
             val received = Shizuku.OnBinderReceivedListener { runOnUiThread { refreshShizuku() } }
             val dead = Shizuku.OnBinderDeadListener { runOnUiThread {
@@ -197,7 +215,7 @@ class MainActivity : ComponentActivity() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(stream.title, style = MaterialTheme.typography.titleMedium)
-                                Text("${stream.description} · Stream ${stream.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                                Text("${stream.description} · Stream ${stream.id} · Volume ${streamVolumes[stream.id] ?: "…"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             }
                             Switch(checked = stream.id in selected, onCheckedChange = { checked ->
                                 if (!active) {
