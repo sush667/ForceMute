@@ -2,8 +2,10 @@ package de.kalle.silentcore
 
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,6 +14,7 @@ import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import rikka.shizuku.Shizuku
@@ -105,6 +108,9 @@ class MainActivity : ComponentActivity() {
     private fun SilentCoreScreen() {
         val revision by MuteControl.revision
         var selected by remember { mutableStateOf(store.selected()) }
+        var iconTapCount by remember { mutableIntStateOf(0) }
+        var lastIconTapAt by remember { mutableLongStateOf(0L) }
+        var showDeveloperEgg by remember { mutableStateOf(false) }
         val active = remember(revision) { store.isActive() }
         val restoreAtMillis = remember(revision) { store.restoreAtMillis() }
         var restoreAfterMinutes by remember { mutableIntStateOf(store.restoreAfterMinutes()) }
@@ -183,7 +189,18 @@ class MainActivity : ComponentActivity() {
                                 androidx.compose.foundation.Image(
                                     painter = painterResource(R.drawable.force_color),
                                     contentDescription = "ForceMute",
-                                    modifier = Modifier.size(80.dp)
+                                    modifier = Modifier.size(80.dp).pointerInput(Unit) {
+                                        detectTapGestures(onTap = {
+                                            val tappedAt = SystemClock.uptimeMillis()
+                                            iconTapCount = if (tappedAt - lastIconTapAt <= 2_000L) iconTapCount + 1 else 1
+                                            lastIconTapAt = tappedAt
+                                            if (iconTapCount >= 7) {
+                                                iconTapCount = 0
+                                                lastIconTapAt = 0L
+                                                showDeveloperEgg = true
+                                            }
+                                        })
+                                    }
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("ForceMute", style = MaterialTheme.typography.headlineLarge)
@@ -191,6 +208,16 @@ class MainActivity : ComponentActivity() {
                                     Text("v0.2.11 \"UI Evolution\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                                 }
                             }
+                if (showDeveloperEgg) {
+                    AlertDialog(
+                        onDismissRequest = { showDeveloperEgg = false },
+                        title = { Text("Developer options unlocked") },
+                        text = { Text("What do you think this'll help you with? ;-)") },
+                        confirmButton = {
+                            TextButton(onClick = { showDeveloperEgg = false }) { Text("Got it") }
+                        }
+                    )
+                }
                         }
                     }
                     if (showOnboarding) item {

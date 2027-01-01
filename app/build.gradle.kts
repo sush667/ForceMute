@@ -12,8 +12,8 @@ android {
         applicationId = "de.kalle.silentcore"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "0.2.11"
+        versionCode = 26
+        versionName = "0.2.12"
     }
 
     buildFeatures { compose = true; aidl = true }

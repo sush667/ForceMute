@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.12 · Developer Options (version code 26)
+
+- Added a hidden Easter egg: tap the header icon seven times in quick succession to reveal a playful developer-options message.
+
 ## 0.2.11 · UI Evolution (version code 25)
 
 - Add Media & games and Everything stream-selection profiles; custom selections remain available.
