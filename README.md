@@ -2,6 +2,10 @@
 
 ForceMute is an Android audio-control app for muting selected audio streams or enabling a device-wide master mute through Shizuku, then restoring the previous audio state.
 
+## Why ForceMute?
+
+Imagine you are sitting in a doctor's waiting room and quickly switch your phone to silent. A game can still play loudly because Android may treat its media volume separately from the ringtone volume changed by the usual silent-mode control. ForceMute lets you mute the media stream directly, or select all listed streams and use Shizuku for a device-wide master mute. That way, a game or other app is less likely to surprise everyone around you. Restore audio brings back the levels saved before muting.
+
 ## Credits
 
 Created by Kalle Grabowski with contributions from echoleinchen.
