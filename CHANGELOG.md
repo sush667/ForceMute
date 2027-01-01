@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9 (version code 23)
+
+- Show each audio stream's current volume and maximum in the expanded stream list, refreshing while the list is open.
+- Make off switches visually distinct with a neutral track and match their thumb size to on switches.
+
 ## 0.2.8 (version code 22)
 
 - Reuse the existing ForceMute activity on repeated opens instead of stacking identical windows. Back navigation returns to the previous screen without stepping through duplicate ForceMute screens.
